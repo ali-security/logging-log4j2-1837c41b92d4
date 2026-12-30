@@ -25,6 +25,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
@@ -51,6 +53,12 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("async")
 class RingBufferLogEventTest {
+
+    /**
+     * Log4j Core wraps the message of a serialized log event in a {@code java.rmi.MarshalledObject},
+     * which {@code FilteredObjectInputStream} does not allow by default.
+     */
+    private static final Collection<String> MARSHALLED_OBJECT = Collections.singleton("java.rmi.MarshalledObject");
 
     @Test
     void testToImmutable() {
@@ -223,7 +231,7 @@ class RingBufferLogEventTest {
                 new DummyNanoClock(1));
         ((StringMap) evt.getContextData()).putValue("key", "value");
 
-        final LogEvent other = SerialUtil.deserialize(SerialUtil.serialize(evt));
+        final LogEvent other = SerialUtil.deserialize(SerialUtil.serialize(evt), MARSHALLED_OBJECT);
         assertThat(other.getLoggerName()).as("Logger name").isEqualTo(loggerName);
         assertThat(other.getMarker()).as("Marker").isEqualTo(marker);
         assertThat(other.getLoggerFqcn())

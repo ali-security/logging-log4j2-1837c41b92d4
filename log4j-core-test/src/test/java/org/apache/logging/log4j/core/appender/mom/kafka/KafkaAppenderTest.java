@@ -25,6 +25,8 @@ import static org.junit.Assert.assertNull;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Future;
@@ -54,6 +56,12 @@ import org.junit.experimental.categories.Category;
 public class KafkaAppenderTest {
 
     private static final Serializer<byte[]> SERIALIZER = new ByteArraySerializer();
+
+    /**
+     * Log4j Core wraps the message of a serialized log event in a {@code java.rmi.MarshalledObject},
+     * which {@code FilteredObjectInputStream} does not allow by default.
+     */
+    private static final Collection<String> MARSHALLED_OBJECT = Collections.singleton("java.rmi.MarshalledObject");
 
     private static final MockProducer<byte[], byte[]> kafka =
             new MockProducer<byte[], byte[]>(true, SERIALIZER, SERIALIZER) {
@@ -139,7 +147,7 @@ public class KafkaAppenderTest {
         assertNull(item.key());
         final byte[] data = item.value();
         assertEquals(
-                LOG_MESSAGE, SerialUtil.<LogEvent>deserialize(data).getMessage().getFormattedMessage());
+                LOG_MESSAGE, SerialUtil.<LogEvent>deserialize(data, MARSHALLED_OBJECT).getMessage().getFormattedMessage());
     }
 
     @Test

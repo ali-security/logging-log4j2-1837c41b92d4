@@ -20,14 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
+import java.util.Collection;
+import java.util.Collections;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LoggingException;
 import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.message.Message;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.apache.logging.log4j.test.junit.SerialUtil;
+import org.apache.logging.log4j.util.FilteredObjectInputStream;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +45,12 @@ class LogEventTest {
 
     private static final Message MESSAGE = new SimpleMessage("This is a test");
     private static final TestClass TESTER = new TestClass();
+
+    /**
+     * Log4j Core wraps the message of a serialized log event in a {@code java.rmi.MarshalledObject},
+     * which {@link FilteredObjectInputStream} does not allow by default.
+     */
+    private static final Collection<String> MARSHALLED_OBJECT = Collections.singleton("java.rmi.MarshalledObject");
 
     @Test
     void testSerialization() throws Exception {
@@ -59,9 +72,25 @@ class LogEventTest {
 
         final byte[] data = SerialUtil.serialize(event1, event2);
 
-        try (final ObjectInputStream ois = SerialUtil.getObjectInputStream(data)) {
+        try (final ObjectInputStream ois = SerialUtil.getObjectInputStream(data, MARSHALLED_OBJECT)) {
             assertDoesNotThrow(ois::readObject, "Failed to deserialize event1");
             assertDoesNotThrow(ois::readObject, "Failed to deserialize event1");
+        }
+    }
+
+    @Test
+    void testDeserializationRejectsMarshalledObjectByDefault() throws Exception {
+        final LogEvent event = Log4jLogEvent.newBuilder() //
+                .setLoggerName(this.getClass().getName()) //
+                .setLoggerFqcn("org.apache.logging.log4j.core.Logger") //
+                .setLevel(Level.INFO) //
+                .setMessage(new SimpleMessage("Hello, world!")) //
+                .build();
+        final byte[] data = SerialUtil.serialize(event);
+
+        try (final ObjectInputStream ois = new FilteredObjectInputStream(new ByteArrayInputStream(data))) {
+            final InvalidObjectException e = assertThrows(InvalidObjectException.class, ois::readObject);
+            assertTrue(e.getMessage().contains("java.rmi.MarshalledObject"), e.getMessage());
         }
     }
 
@@ -77,7 +106,7 @@ class LogEventTest {
                 .build();
 
         final LogEvent expected = new Log4jLogEvent.Builder(event).build();
-        final LogEvent actual = SerialUtil.deserialize(SerialUtil.serialize(event));
+        final LogEvent actual = SerialUtil.deserialize(SerialUtil.serialize(event), MARSHALLED_OBJECT);
 
         assertNotEquals(expected, actual, "Different event: nanoTime");
         assertNotEquals(expected.getNanoTime(), actual.getNanoTime(), "Different nanoTime");
@@ -98,7 +127,7 @@ class LogEventTest {
                 .build();
 
         final LogEvent expected = new Log4jLogEvent.Builder(event).build();
-        final LogEvent actual = SerialUtil.deserialize(SerialUtil.serialize(event));
+        final LogEvent actual = SerialUtil.deserialize(SerialUtil.serialize(event), MARSHALLED_OBJECT);
         assertEquals(expected, actual, "both zero nanoTime");
     }
 

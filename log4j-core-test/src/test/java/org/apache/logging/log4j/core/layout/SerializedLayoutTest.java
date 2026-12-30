@@ -24,6 +24,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.apache.logging.log4j.Level;
@@ -50,6 +52,13 @@ import org.junit.Test;
  */
 public class SerializedLayoutTest {
     private static final String DAT_PATH = "target/test-classes/serializedEvent.dat";
+
+    /**
+     * Log4j Core wraps the message of a serialized log event in a {@code java.rmi.MarshalledObject},
+     * which {@code FilteredObjectInputStream} does not allow by default.
+     */
+    private static final Collection<String> MARSHALLED_OBJECT = Collections.singleton("java.rmi.MarshalledObject");
+
     LoggerContext ctx = LoggerContext.getContext();
     Logger root = ctx.getRootLogger();
 
@@ -125,7 +134,7 @@ public class SerializedLayoutTest {
         int i = 0;
         for (final byte[] item : data) {
             assertEquals(
-                    "Incorrect event", expected[i], SerialUtil.deserialize(item).toString());
+                    "Incorrect event", expected[i], SerialUtil.deserialize(item, MARSHALLED_OBJECT).toString());
             ++i;
         }
         for (final Appender app : appenders.values()) {
@@ -157,7 +166,7 @@ public class SerializedLayoutTest {
         testSerialization();
         final File file = new File(DAT_PATH);
         final FileInputStream fis = new FileInputStream(file);
-        try (final ObjectInputStream ois = SerialUtil.getObjectInputStream(fis)) {
+        try (final ObjectInputStream ois = SerialUtil.getObjectInputStream(fis, MARSHALLED_OBJECT)) {
             final LogEvent event = (LogEvent) ois.readObject();
             assertNotNull(event);
         }

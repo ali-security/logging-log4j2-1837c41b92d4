@@ -30,6 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.MarkerManager;
 import org.apache.logging.log4j.ThreadContext;
@@ -48,6 +50,12 @@ import org.junit.jupiter.api.Test;
  * Tests the MutableLogEvent class.
  */
 class MutableLogEventTest {
+    /**
+     * Log4j Core wraps the message of a serialized log event in a {@code java.rmi.MarshalledObject},
+     * which {@code FilteredObjectInputStream} does not allow by default.
+     */
+    private static final Collection<String> MARSHALLED_OBJECT = Collections.singleton("java.rmi.MarshalledObject");
+
     private static final StringMap CONTEXT_DATA = createContextData();
     private static final ThreadContext.ContextStack STACK = new MutableThreadContextStack(Arrays.asList("abc", "xyz"));
 
@@ -288,7 +296,7 @@ class MutableLogEventTest {
         evt.setTimeMillis(56789);
 
         final byte[] binary = serialize(evt);
-        final Log4jLogEvent evt2 = deserialize(binary);
+        final Log4jLogEvent evt2 = deserialize(binary, MARSHALLED_OBJECT);
 
         assertEquals(evt.getTimeMillis(), evt2.getTimeMillis());
         assertEquals(evt.getLoggerFqcn(), evt2.getLoggerFqcn());
@@ -333,7 +341,7 @@ class MutableLogEventTest {
         evt.setTimeMillis(56789);
 
         final byte[] binary = serialize(evt);
-        final Log4jLogEvent evt2 = deserialize(binary);
+        final Log4jLogEvent evt2 = deserialize(binary, MARSHALLED_OBJECT);
 
         assertEquals(evt.getTimeMillis(), evt2.getTimeMillis());
         assertEquals(evt.getLoggerFqcn(), evt2.getLoggerFqcn());
